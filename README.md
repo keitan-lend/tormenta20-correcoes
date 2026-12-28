@@ -128,3 +128,9 @@ Abra uma issue aqui no GitHub ou me chame no Discord (Terrinha). Diga a versão 
 Projeto de fã, sem vínculo com a Jambô Editora nem com os autores do sistema Tormenta20 para Foundry. Tormenta20 é marca e propriedade da Jambô Editora. Este pacote não traz texto nem ilustrações dos livros: só código, números de regras e referências de página. Para jogar, use os seus livros.
 
 Código sob licença MIT (arquivo `LICENSE`).
+
+## Homebrew e outros módulos
+
+Ligue **Criador: buscar em todos os compêndios** nas configurações. Ao ligar, escolha o módulo de cada item repetido (dá para rever em **Conteúdo repetido entre módulos**).
+
+Para uma classe, origem ou divindade nova: abra o item num compêndio destravado, clique em **Criador** no cabeçalho e preencha. Classe usa um item do tipo classe; origem e divindade usam um item do tipo poder com o nome delas.

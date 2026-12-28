@@ -1,5 +1,8 @@
 import { MODULE_ID, SYSTEM_VERSIONS_VERIFIED } from "./constants.mjs";
 import { FIXES } from "./fixes/index.mjs";
+import { limparConteudo, OPCAO_ESCOLHAS, OPCAO_TODOS } from "./criador/fontes.mjs";
+import { avisarRepetidos, registrarRepetidos } from "./criador/repetidos.mjs";
+import { registrarHomebrew } from "./criador/homebrew.mjs";
 import { registrarOpcionais } from "./opcionais/config.mjs";
 import { JanelaOpcionais } from "./opcionais/janela.mjs";
 import { iniciarOpcionais, prontoOpcionais } from "./opcionais/index.mjs";
@@ -9,6 +12,24 @@ const active = [];
 
 Hooks.once("init", () => {
 	if (game.system.id !== "tormenta20") return;
+
+	game.settings.register(MODULE_ID, OPCAO_TODOS, {
+		name: "Criador: buscar em todos os compêndios",
+		hint: "Além do sistema, dos Suplementos de Arton e dos Itens do livro, o criador, a subida de nível e as distinções passam a ler os compêndios de Item de outros módulos e do mundo (homebrew). Ao ligar, pergunta qual versão usar quando o nome se repete.",
+		scope: "world",
+		config: true,
+		type: Boolean,
+		default: false,
+		onChange: (ligado, _opcoes, userId) => {
+			limparConteudo();
+			if (ligado && game.user.isGM && (!userId || userId === game.userId)) avisarRepetidos(true);
+		}
+	});
+	game.settings.register(MODULE_ID, OPCAO_ESCOLHAS, { scope: "world", config: false, type: Object, default: {}, onChange: limparConteudo });
+	registrarRepetidos();
+	registrarHomebrew();
+	// Item criado ou editado num compêndio aparece na próxima janela, sem recarregar.
+	Hooks.on("updateCompendium", limparConteudo);
 
 	for (const fix of FIXES) {
 		const resolvida = sistemaResolve(fix.id);
@@ -66,6 +87,8 @@ Hooks.once("ready", () => {
 				+ "Se algo estranho acontecer, desligue a correção suspeita nas configurações do módulo."
 		);
 	}
+
+	if (game.user.isGM && game.settings.get(MODULE_ID, OPCAO_TODOS)) avisarRepetidos(false);
 
 	try {
 		prontoOpcionais();

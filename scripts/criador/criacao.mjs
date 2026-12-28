@@ -994,7 +994,7 @@ function regraDeDevocao(app) {
 	// Devoções Abertas (HdA p. 281): druidas e paladinos também escolhem qualquer deus maior.
 	// Os deuses da Guerra Artoniana não estão nas listas das classes: valem os devotos do próprio deus (Tauron aceita paladinos).
 	const minhas = [app.estado.classe, c?.variante].filter(Boolean);
-	const daLista = ([k, d]) => regra.divindades.includes(k) || (d.era === "guerraArtoniana" && [d.devotosLista?.classes ?? []].flat().some((x) => minhas.includes(x)));
+	const daLista = ([k, d]) => regra.divindades.includes(k) || (d.homebrew && (d.devotosLista?.classes === "todas" || [d.devotosLista?.classes ?? []].flat().some((x) => minhas.includes(x)))) || (d.era === "guerraArtoniana" && [d.devotosLista?.classes ?? []].flat().some((x) => minhas.includes(x)));
 	if (Array.isArray(regra.divindades) && !opcional("devocoesAbertas")) deuses = deuses.filter(daLista);
 	else if (Array.isArray(regra.divindades)) deuses = deuses.filter(([, d]) => d.status === undefined);
 	// Devoto Fiel e Abençoado: deus maior (os deuses menores do Guia têm "status").
