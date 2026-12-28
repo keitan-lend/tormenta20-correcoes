@@ -19,7 +19,7 @@ Hooks.once("init", () => {
 		scope: "world",
 		config: true,
 		type: Boolean,
-		default: false,
+		default: true,
 		onChange: (ligado, _opcoes, userId) => {
 			limparConteudo();
 			if (ligado && game.user.isGM && (!userId || userId === game.userId)) avisarRepetidos(true);
@@ -88,7 +88,7 @@ Hooks.once("ready", () => {
 		);
 	}
 
-	if (game.user.isGM && game.settings.get(MODULE_ID, OPCAO_TODOS)) avisarRepetidos(false);
+	if (game.user.isGM && game.settings.get(MODULE_ID, OPCAO_TODOS)) avisarRepetidos(!Object.keys(game.settings.get(MODULE_ID, OPCAO_ESCOLHAS)).length);
 
 	try {
 		prontoOpcionais();

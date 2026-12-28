@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../constants.mjs";
 import { normalizar } from "./regras.mjs";
+import { derivarClasse } from "./derivar.mjs";
 
 /**
  * Conteúdo dos compêndios (sistema, Suplementos de Arton e o "Itens do livro" deste módulo) e as tabelas
@@ -23,6 +24,7 @@ const CAMPOS = [
 	"system.preco",
 	"system.pvPorNivel",
 	"system.pmPorNivel",
+	"system.pericias",
 	"system.source",
 	`flags.${MODULE_ID}.criador`
 ];
@@ -106,6 +108,9 @@ export async function conteudo() {
 	if (todos) ({ itens, substituir } = aplicarEscolhas(itens, game.settings.get(MODULE_ID, OPCAO_ESCOLHAS)));
 	// As listas que tiram nomes repetidos ficam com o primeiro: o conteúdo oficial vem antes.
 	if (todos) itens.sort((a, b) => Math.min(prioridade(b.pacote), 1) - Math.min(prioridade(a.pacote), 1));
+	const lidos = {};
+	for (const i of itens) lidos[i.pacote] = (lidos[i.pacote] ?? 0) + 1;
+	console.log(`${MODULE_ID} | Criador (todos os compêndios: ${todos ? "sim" : "não"}) leu:`, lidos);
 	const porNome = new Map();
 	// Mesmo nome em mais de um pacote: vale o de maior prioridade.
 	for (const item of [...itens].sort((a, b) => prioridade(a.pacote) - prioridade(b.pacote))) porNome.set(normalizar(item.name), item);
@@ -137,6 +142,14 @@ export function juntarHomebrew(base, itens) {
 		const chave = Object.keys(tabela).find((k) => normalizar(tabela[k].nome) === normalizar(item.name)) ?? normalizar(item.name).replace(/[^a-z0-9]+/g, "");
 		tabela[chave] = { ...tabela[chave], ...def.dados, nome: item.name, homebrew: true, ...(def.tipo === "classe" ? { uuid: item.uuid } : {}) };
 		if (def.tipo === "divindade") delete tabela[chave].devotosDdA;
+	}
+	// Classes de fora sem cadastro: entram com a tabela montada pelo texto, se não houver a oficial do mesmo nome.
+	const oficial = (i) => PACOTES.has(i.pacote.split(".")[0]);
+	const classes = itens.filter((i) => i.type === "classe");
+	for (const item of classes) {
+		if (oficial(item) || item.flags?.[MODULE_ID]?.criador || classes.some((o) => oficial(o) && normalizar(o.name) === normalizar(item.name))) continue;
+		const chave = Object.keys(r.CLASSES).find((k) => normalizar(r.CLASSES[k].nome) === normalizar(item.name)) ?? normalizar(item.name).replace(/[^a-z0-9]+/g, "");
+		r.CLASSES[chave] = derivarClasse(item, itens, { ...base, CLASSES: r.CLASSES });
 	}
 	return r;
 }
