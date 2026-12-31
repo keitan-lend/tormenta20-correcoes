@@ -2,7 +2,7 @@
   "id": "tormenta20-correcoes",
   "title": "Tormenta20 — Correções de Regras",
   "description": "Corrige bugs do sistema Tormenta20 (1.6.5 e 1.6.7) para que ele siga as regras do livro: custo e limite de PM de magias, aprimoramentos, acúmulo de bônus e efeitos dos módulos Bestiário/Suplementos de Arton. Cada correção pode ser ligada ou desligada nas configurações.",
-  "version": "0.1.16.2",
+  "version": "0.1.16.3",
   "authors": [
     {
       "name": "Terrinha (Lucas Terra)",
@@ -11,7 +11,7 @@
   ],
   "compatibility": {
     "minimum": "14",
-    "verified": "14.369"
+    "verified": "14.370"
   },
   "socket": true,
   "esmodules": [
