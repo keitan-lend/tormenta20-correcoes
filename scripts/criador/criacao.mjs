@@ -6,6 +6,7 @@ import { aplicarBonusDasConcessoes, erroDasConcessoes, escolhasDasConcessoes, fo
 import { conteudo, dados, dadosDoItem } from "./fontes.mjs";
 import { atributosDoGolem, erroDoGolem, itensDoGolem, nomesDoGolem, renderGolem, resumoDoGolem } from "./golem.mjs";
 import { anotarParceiro, aplicarOpcao, busca, cartao, ehAumentoDeAtributo, termo, erroDasEscolhas, escolhasDoNivel, expandirPericias, fixaComoEscolha, listaDeEscolhas, nomeEscola, nomePericia, oficios, periciaPorNome, poderesGerais, seloPrerequisito, situacao } from "./pecas.mjs";
+import { habilidadesDaRaca } from "./habilidades-raca.mjs";
 import { ATRIBUTOS, NOME_ATRIBUTO, SIGLA, custo, escapar, normalizar, pontosGastos, xpDoNivel } from "./regras.mjs";
 import { baseValkaria, metodosLiberados, rolarMetodo, rolarValkaria, textoDaRolagem } from "../opcionais/atributos.mjs";
 import { opcional, opcoes } from "../opcionais/config.mjs";
@@ -43,7 +44,7 @@ export class CriacaoDePersonagem extends Assistente {
 	static DEFAULT_OPTIONS = { window: { title: "Criar personagem", icon: "fa-solid fa-user-plus" } };
 
 	static DEPENDENTES = {
-		raca: ["escolhaRacial", "golem"],
+		raca: ["escolhaRacial", "golem", "habRaca", "habRacaGrupo"],
 		classe: ["fixas", "periciasClasse", "periciasInt", "treina", "escolhas", "linhagem", "magias", "escolas", "arma", "armadura", "escudo", "divindade", "poderConcedido", "origemTroca"],
 		origem: ["origemPoderes", "origemItens", "beneficios", "oficioOrigem", "origemTroca", "periciasInt"],
 		divindade: ["poderConcedido"],
@@ -109,7 +110,14 @@ export class CriacaoDePersonagem extends Assistente {
 	}
 
 	poderesDaRaca() {
-		return (this.raca?.system?.grants ?? []).flatMap((g) => (g.choices ?? []).map((c) => this.c.itens.find((i) => i.uuid === c.uuid))).filter(Boolean);
+		const h = habilidadesDaRaca(this.c, this.raca);
+		const uuids = [...this.habilidadesFixas(h), ...h.grupos.map((_, i) => this.estado.habRacaGrupo?.[i])];
+		return uuids.map((u) => this.c.itens.find((i) => i.uuid === u)).filter(Boolean);
+	}
+
+	/** As habilidades marcadas no passo de raça; sem mexer, as que a raça já traz. */
+	habilidadesFixas(h) {
+		return this.estado.habRaca === undefined ? h.fixas.map((p) => p.uuid) : [this.estado.habRaca].flat();
 	}
 
 	/** Poderes que o personagem recebe na criação e que dão outra escolha (Versátil, Estandarte Vivo…). */
@@ -314,7 +322,7 @@ export class CriacaoDePersonagem extends Assistente {
 
 	contexto() {
 		const nomes = new Set();
-		for (const g of this.raca?.system?.grants ?? []) for (const ch of g.choices ?? []) nomes.add(normalizar(this.nomeDe(ch.uuid)));
+		for (const p of this.poderesDaRaca()) nomes.add(normalizar(p.name));
 		for (const nome of nomesDoGolem(this)) nomes.add(normalizar(nome));
 		for (const h of this.classe?.niveis?.["1"] ?? []) if (h.nome) nomes.add(normalizar(h.nome));
 		for (const b of this.beneficios()) if (b.startsWith("u:")) nomes.add(normalizar(this.nomeDe(b.slice(2))));
@@ -337,7 +345,7 @@ export class CriacaoDePersonagem extends Assistente {
 	/* ---------------------------------------- passos */
 
 	get passos() {
-		return [PASSO_ATRIBUTOS, PASSO_RACA, PASSO_IDADE, PASSO_CLASSE, PASSO_ORIGEM, PASSO_COMPLICACAO, PASSO_DIVINDADE, PASSO_CONCESSOES, PASSO_PERICIAS, PASSO_MAGIAS, PASSO_EQUIPAMENTO, PASSO_FINAL];
+		return [PASSO_ATRIBUTOS, PASSO_RACA, PASSO_HABILIDADES_RACA, PASSO_IDADE, PASSO_CLASSE, PASSO_ORIGEM, PASSO_COMPLICACAO, PASSO_DIVINDADE, PASSO_CONCESSOES, PASSO_PERICIAS, PASSO_MAGIAS, PASSO_EQUIPAMENTO, PASSO_FINAL];
 	}
 
 	/* ---------------------------------------- aplicar */
@@ -359,6 +367,8 @@ export class CriacaoDePersonagem extends Assistente {
 
 		// Raça: os modificadores escolhidos vão prontos para a correção de atributos dinâmicos.
 		const raca = await dadosDoItem(e.raca);
+		// O sistema concede tudo o que estiver em "grants": com trocas ou "escolha uma", vai só o que foi marcado.
+		if (raca && habilidadesDaRaca(this.c, this.raca).trocavel) raca.system.grants = [{ title: "", desc: "", type: "multi", choices: this.poderesDaRaca().map((p) => ({ uuid: p.uuid })) }];
 		if (raca) await actor.createEmbeddedDocuments("Item", [raca], { t20cRacial: this.racial });
 		// Golem desperto (Ameaças de Arton p. 134): material do chassi, fonte de energia e tamanho. Antes da classe, para o
 		// tamanho já valer na montaria do Caminho do Cavaleiro.
@@ -696,6 +706,33 @@ const PASSO_RACA = {
 		const valores = ATRIBUTOS.map((k) => Number(app.estado.escolhaRacial?.[k]) || 0).filter((v) => v);
 		const escolha = (aberta ? valores : valores).sort((a, b) => b - a).join(",");
 		return opcoes.includes(escolha) ? erroDoGolem(app) : `Escolha os atributos da raça conforme a regra (${escapar(aberta ? "Raças Abertas" : din.description)}).`;
+	}
+};
+
+/* -------------------------------------------- habilidades da raça */
+
+const PASSO_HABILIDADES_RACA = {
+	id: "habilidadesRaca",
+	titulo: "Habilidades da raça",
+	dica: "As habilidades da raça já vêm marcadas. Para trocar, desmarque uma e marque outra; combine a troca com o mestre.",
+	visivel: (app) => habilidadesDaRaca(app.c, app.raca).trocavel,
+	render(app) {
+		const h = habilidadesDaRaca(app.c, app.raca);
+		// O estado precisa existir para a lista marcar e desmarcar a partir das que a raça traz.
+		app.estado.habRaca ??= h.fixas.map((p) => p.uuid);
+		const extra = (p) => ` <small class="t20c-mudo">${escapar(p.livro)}</small>`;
+		const n = h.fixas.length;
+		const trocas = n && h.extras.length
+			? `<h3 class="t20c-subtitulo">Habilidades (${app.habilidadesFixas(h).length}/${n})</h3>${listaDeEscolhas(app, { campo: "habRaca", itens: [...h.fixas, ...h.extras], max: n, extra })}`
+			: "";
+		const grupos = h.grupos.map((g, i) => `<h3 class="t20c-subtitulo">${escapar(g.titulo)}: escolha uma</h3>${listaDeEscolhas(app, { campo: `habRacaGrupo.${i}`, itens: g.itens, max: 1, extra })}`).join("");
+		return `${trocas}${grupos}`;
+	},
+	erro(app) {
+		const h = habilidadesDaRaca(app.c, app.raca);
+		if (h.extras.length && app.habilidadesFixas(h).length !== h.fixas.length) return `Marque ${h.fixas.length} habilidades da raça.`;
+		const falta = h.grupos.find((_, i) => !app.estado.habRacaGrupo?.[i]);
+		return falta ? `Escolha uma opção de ${falta.titulo}.` : null;
 	}
 };
 

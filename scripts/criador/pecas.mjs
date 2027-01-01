@@ -204,7 +204,7 @@ export const subtiposDaClasse = (nome) => {
  * como "Nagah (Macho)", "Moreau - Herança do Lobo", "Aggelus" e "Sulfure", e os poderes como "Nagah", "Moreau do Lobo" e
  * "Suraggel": sem a ponte, esses poderes não apareciam.
  */
-function subtiposDaRaca(raca) {
+export function subtiposDaRaca(raca) {
 	const n = normalizar(raca);
 	const base = n.replace(/\s*\(.*\)\s*$/, "").trim();
 	const s = new Set([n, base]);
