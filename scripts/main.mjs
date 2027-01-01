@@ -27,6 +27,14 @@ Hooks.once("init", () => {
 	});
 	game.settings.register(MODULE_ID, OPCAO_ESCOLHAS, { scope: "world", config: false, type: Object, default: {}, onChange: limparConteudo });
 	registrarRepetidos();
+	game.settings.register(MODULE_ID, "poderesExtrasNoNivel", {
+		name: "Subida de nível: poderes extras de raça e divindade",
+		hint: "Acrescenta o passo \"Extras\", para pegar poderes de raça e concedidos além dos que o nível dá.",
+		scope: "world",
+		config: true,
+		type: Boolean,
+		default: false
+	});
 	registrarHomebrew();
 	// Item criado ou editado num compêndio aparece na próxima janela, sem recarregar.
 	Hooks.on("updateCompendium", limparConteudo);

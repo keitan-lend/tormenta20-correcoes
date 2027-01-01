@@ -61,6 +61,7 @@ export function todosOsMetodos(o = opcoes().atributos) {
 		valkaria: { id: "valkaria", nome: "Valkaria", icone: "fa-chess-queen", tipo: "valkaria", fonte: "HdA p. 281", descricao: "todos começam em 8; role 7d6 e some cada dado inteiro no atributo que quiser; converte pela tabela (máximo 4)" },
 		khalmyr: { id: "khalmyr", nome: "Khalmyr", icone: "fa-scale-balanced", tipo: "fixos", valores: [3, 3, 2, 1, 0, -1], fonte: "HdA p. 281", descricao: "distribua 3, 3, 2, 1, 0 e –1, sem rolar" },
 		nimb: { id: "nimb", nome: "Nimb", icone: "fa-shuffle", tipo: "rolagem", formula: "1d20", quantidade: 7, manter: 6, conversao: "nimb", minimoSoma: null, fonte: "HdA p. 281", descricao: "7d20, descarta o menor; 1–3 vira –3, 18–19 vira 4 e 20 vira 5" },
+		manual: { id: "manual", nome: "Manual", icone: "fa-pen", tipo: "manual", fonte: "regra da mesa", descricao: "digite livremente o valor de cada atributo, antes dos modificadores de raça e idade" },
 		personalizada: { id: "personalizada", nome: String(p.nome || "Rolagem da mesa"), icone: "fa-sliders", fonte: "regra da mesa", ...personalizada }
 	};
 }

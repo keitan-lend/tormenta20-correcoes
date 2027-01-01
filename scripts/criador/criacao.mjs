@@ -153,6 +153,7 @@ export class CriacaoDePersonagem extends Assistente {
 	get base() {
 		const m = this.metodo;
 		if (m.tipo === "pontos") return this.estado.base;
+		if (m.tipo === "manual") return Object.fromEntries(ATRIBUTOS.map((k) => [k, Math.trunc(Number(this.estado.manual?.[k]) || 0)]));
 		if (m.tipo === "valkaria") return baseValkaria(this.estado.valkaria).base;
 		const valores = this.rolagemAtual?.valores ?? [];
 		if (m.emOrdem) return Object.fromEntries(ATRIBUTOS.map((k, i) => [k, valores[i] ?? 0]));
@@ -562,6 +563,10 @@ const PASSO_ATRIBUTOS = {
 			return `${alternador}<p class="t20c-pontos ${gastos > m.pontos ? "nao" : ""}"><strong>${m.pontos - gastos}/${m.pontos}</strong> pontos restantes</p>
 				<table class="t20c-atributos"><thead><tr><th></th><th>Valor</th><th>Custo</th><th>Raça</th><th>Total</th></tr></thead><tbody>${linhas}</tbody></table>`;
 		}
+		if (m.tipo === "manual") {
+			const linhas = ATRIBUTOS.map((k) => `<tr><th>${NOME_ATRIBUTO[k]}</th><td><input type="number" step="1" data-campo="manual.${k}" value="${app.base[k]}" style="width:5em"></td>${colRaca(k)}</tr>`).join("");
+			return `${alternador}<table class="t20c-atributos"><thead><tr><th></th><th>Valor</th><th>Raça</th><th>Total</th></tr></thead><tbody>${linhas}</tbody></table>`;
+		}
 		if (m.tipo === "valkaria") {
 			const v = e.valkaria;
 			if (!v?.dados) return `${alternador}${botaoDeRolar(app, "Rolar 7d6", true)}`;
@@ -594,6 +599,7 @@ const PASSO_ATRIBUTOS = {
 	erro(app) {
 		const e = app.estado;
 		const m = app.metodo;
+		if (m.tipo === "manual") return null;
 		if (m.tipo === "pontos") return pontosGastos(e.base) > m.pontos ? `Você gastou mais de ${m.pontos} pontos.` : null;
 		if (m.tipo === "valkaria") {
 			if (!e.valkaria?.dados) return "Role os 7d6.";
