@@ -204,7 +204,7 @@ export const subtiposDaClasse = (nome) => {
  * como "Nagah (Macho)", "Moreau - Herança do Lobo", "Aggelus" e "Sulfure", e os poderes como "Nagah", "Moreau do Lobo" e
  * "Suraggel": sem a ponte, esses poderes não apareciam.
  */
-export function subtiposDaRaca(raca) {
+function subtiposDaRaca(raca) {
 	const n = normalizar(raca);
 	const base = n.replace(/\s*\(.*\)\s*$/, "").trim();
 	const s = new Set([n, base]);
@@ -236,23 +236,10 @@ export function poderesGerais(c, raca) {
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Poderes da raça do personagem: as habilidades que o item de raça concede e os poderes com o nome dela no subtipo. */
-export function poderesDeRaca(c, raceItem) {
-	if (!raceItem) return [];
-	const minhas = subtiposDaRaca(raceItem.name);
-	const concedidas = new Set((raceItem.system?.grants ?? []).flatMap((g) => (g.choices ?? []).map((x) => c.substituir?.get(x.uuid) ?? x.uuid)));
-	const daRaca = (p) => {
-		const sub = normalizar(p.system?.subtipo);
-		if (!sub) return (RACA_SEM_SUBTIPO[normalizar(p.name)] ?? []).some((r) => minhas.has(r));
-		return [...minhas].some((r) => sub === r || sub.startsWith(`${r} `));
-	};
-	return c.poderes.filter((p) => concedidas.has(p.uuid) || (["geral", "racial"].includes(p.system?.tipo) && daRaca(p))).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Poderes concedidos do deus: os da tabela e os "concedidos" de compêndio com o nome dele no subtipo (homebrew). */
+/** Poderes concedidos do deus: os mesmos da criação e os "concedidos" de compêndio com o nome dele no subtipo (homebrew). */
 export function poderesDoDeus(c, deus) {
 	if (!deus) return [];
-	const daTabela = new Set((deus.poderes ?? []).map((p) => p.uuid).filter(Boolean));
+	const daTabela = new Set((deus.poderes ?? []).map((p) => p.uuid).filter(Boolean).map((u) => c.substituir?.get(u) ?? u));
 	const nome = normalizar(deus.nome);
 	return c.poderes.filter((p) => daTabela.has(p.uuid) || (p.system?.tipo === "concedido" && normalizar(p.system?.subtipo) === nome)).sort((a, b) => a.name.localeCompare(b.name));
 }

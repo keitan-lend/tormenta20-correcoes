@@ -28,8 +28,8 @@ Hooks.once("init", () => {
 	game.settings.register(MODULE_ID, OPCAO_ESCOLHAS, { scope: "world", config: false, type: Object, default: {}, onChange: limparConteudo });
 	registrarRepetidos();
 	game.settings.register(MODULE_ID, "poderesExtrasNoNivel", {
-		name: "Subida de nível: poderes extras de raça e divindade",
-		hint: "Acrescenta o passo \"Extras\", para pegar poderes de raça e concedidos além dos que o nível dá.",
+		name: "Subida de nível: outros poderes concedidos",
+		hint: "Lista os poderes concedidos da divindade do personagem entre as opções de poder do nível.",
 		scope: "world",
 		config: true,
 		type: Boolean,

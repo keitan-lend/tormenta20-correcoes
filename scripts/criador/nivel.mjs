@@ -4,7 +4,7 @@ import { Assistente } from "./assistente.mjs";
 import { aplicarBonusDasConcessoes, erroDasConcessoes, escolhasDasConcessoes, fontesDeConcessao, renderConcessoes } from "./concessoes.mjs";
 import { magiasDisponiveis } from "./criacao.mjs";
 import { conteudo, dados, dadosDoItem } from "./fontes.mjs";
-import { poderesDeRaca, poderesDoDeus, anotarParceiro, aplicarOpcao, aumentoRepetidoNoPatamar, busca, cartao, ehAumentoDeAtributo, termo, erroDasEscolhas, escolhasDoNivel, listaDeEscolhas, nomeEscola, periciaPorNome, poderesGerais, subtiposDaClasse } from "./pecas.mjs";
+import { poderesDoDeus, anotarParceiro, aplicarOpcao, aumentoRepetidoNoPatamar, busca, cartao, ehAumentoDeAtributo, termo, erroDasEscolhas, escolhasDoNivel, listaDeEscolhas, nomeEscola, periciaPorNome, poderesGerais, subtiposDaClasse } from "./pecas.mjs";
 import { ATRIBUTOS, DINHEIRO_INICIAL, escapar, normalizar, xpDoNivel } from "./regras.mjs";
 import { opcional } from "../opcionais/config.mjs";
 import { classesDoAtor, daEpoca, podeSerDevoto } from "../opcionais/devocao.mjs";
@@ -75,7 +75,7 @@ export class SubirDeNivel extends Assistente {
 	get fontes() {
 		const e = this.estado;
 		const tem = new Set(this.actor.items.map((i) => normalizar(i.name)));
-		const uuids = [e.poder, ...Object.values(e.concedidos ?? {}), ...lista(e.poderConcedido), ...this.extrasEscolhidos];
+		const uuids = [e.poder, ...Object.values(e.concedidos ?? {}), ...lista(e.poderConcedido)];
 		this.linha.forEach((h, i) => uuids.push(h.uuid, h.escolha?.[Number(e.escolhas?.[`${this.prefixo}${i}`])]?.uuid));
 		const itens = uuids.filter(Boolean).map((u) => this.c.itens.find((x) => x.uuid === u));
 		return fontesDeConcessao(this, itens.filter((x) => x && !tem.has(normalizar(x.name))));
@@ -86,21 +86,12 @@ export class SubirDeNivel extends Assistente {
 		return this.actor.items.find((i) => i.type === "race")?.name ?? "";
 	}
 
-	/** Poderes de raça e concedidos que o personagem ainda não tem (opção "poderes extras no nível"). */
-	get extras() {
-		if (!game.settings.get(MODULE_ID, "poderesExtrasNoNivel")) return { raca: [], divinos: [], deus: null };
-		const tem = new Set(this.actor.items.map((i) => normalizar(i.name)));
-		const falta = (itens) => itens.filter((p) => !tem.has(normalizar(p.name)));
+	/** Concedidos da divindade do personagem, quando o mestre liga a opção de pegar outros ao subir de nível. */
+	get concedidosDoDevoto() {
+		if (!game.settings.get(MODULE_ID, "poderesExtrasNoNivel")) return [];
 		const devocao = normalizar(this.actor.system?.detalhes?.divindade);
-		const deus = devocao ? Object.values(this.d?.DIVINDADES ?? {}).find((d) => normalizar(d.nome) === devocao) : this.d?.DIVINDADES?.[this.estado.divindade];
-		return { raca: falta(poderesDeRaca(this.c, this.actor.items.find((i) => i.type === "race"))), divinos: falta(poderesDoDeus(this.c, deus)), deus };
-	}
-
-	/** Extras marcados que ainda valem (trocar de devoção descarta os do deus anterior). */
-	get extrasEscolhidos() {
-		const { raca, divinos } = this.extras;
-		const validos = new Set([...raca, ...divinos].map((p) => p.uuid));
-		return [...new Set([...lista(this.estado.extrasRaca), ...lista(this.estado.extrasDivinos)])].filter((u) => validos.has(u));
+		if (!devocao) return [];
+		return poderesDoDeus(this.c, Object.values(this.d?.DIVINDADES ?? {}).find((d) => normalizar(d.nome) === devocao));
 	}
 
 	get nivelNaClasse() {
@@ -170,7 +161,7 @@ export class SubirDeNivel extends Assistente {
 	contexto() {
 		const nomes = new Set(this.actor.items.map((i) => normalizar(i.name)));
 		for (const h of this.linha) if (h.nome) nomes.add(normalizar(h.nome));
-		for (const uuid of [this.estado.poder, ...this.extrasEscolhidos, ...Object.values(this.estado.concedidos ?? {}), ...escolhasDasConcessoes(this, this.fontes).poderes]) if (uuid) nomes.add(normalizar(this.nomeDe(uuid)));
+		for (const uuid of [this.estado.poder, ...Object.values(this.estado.concedidos ?? {}), ...escolhasDasConcessoes(this, this.fontes).poderes]) if (uuid) nomes.add(normalizar(this.nomeDe(uuid)));
 		const niveis = Object.fromEntries(this.classesDoAtor.map((c) => [slug(c.name), Number(c.system?.niveis) || 0]));
 		niveis[this.slugDaClasse] = this.nivelNaClasse;
 		const atributos = Object.fromEntries(ATRIBUTOS.map((k) => [k, Number(this.actor.system?.atributos?.[k]?.value) || 0]));
@@ -179,7 +170,7 @@ export class SubirDeNivel extends Assistente {
 	}
 
 	get passos() {
-		return [PASSO_CLASSE, PASSO_HABILIDADES, PASSO_MAGIAS, PASSO_DEVOCAO, PASSO_EXTRAS, PASSO_CONCESSOES, PASSO_RESUMO];
+		return [PASSO_CLASSE, PASSO_HABILIDADES, PASSO_MAGIAS, PASSO_DEVOCAO, PASSO_CONCESSOES, PASSO_RESUMO];
 	}
 
 	/**
@@ -200,8 +191,6 @@ export class SubirDeNivel extends Assistente {
 		// Lidos antes de atualizar a classe: depois disso o nível na classe (e a linha da tabela) já é o novo.
 		const { linha, prefixo, nivelNaClasse, nivelNovo } = this;
 		const concessoes = escolhasDasConcessoes(this, this.fontes);
-		// Lidos agora: depois dos primeiros itens criados, "o que falta" já mudou.
-		const extras = this.extrasEscolhidos;
 		const maxAntes = { pv: Number(actor.system.attributes?.pv?.max) || 0, pm: Number(actor.system.attributes?.pm?.max) || 0 };
 		const festa = this.custoEsbanjador;
 		if (festa) {
@@ -262,7 +251,6 @@ export class SubirDeNivel extends Assistente {
 		for (const uuid of Object.values(e.concedidos ?? {})) if (uuid) anotarAumento(await adicionar(uuid, true));
 		for (const uuid of lista(e.magias)) await adicionar(uuid);
 		for (const uuid of lista(e.poderConcedido)) await adicionar(uuid);
-		for (const uuid of extras) await adicionar(uuid);
 		// Fichas antigas sem o ataque desarmado (todo personagem tem; a Briga aumenta o dado).
 		if (!actor.items.some((i) => /^ataque desarmado$/i.test(i.name))) await adicionar(this.c.porNome.get("ataque desarmado")?.uuid);
 		// Poderes que outros poderes dão (Cavaleiro Sagrado, Armadilha Divina…).
@@ -359,7 +347,7 @@ const PASSO_HABILIDADES = {
 			.filter(([h]) => h.concedePoder?.length)
 			.map(([h, i]) => {
 				const nomes = h.concedePoder.map((k) => app.d.CLASSES[k]?.nome ?? k);
-				const itens = h.concedePoder.includes("geral") ? [...poderesDasClasses(app, nomes), ...poderesGerais(app.c, raca), ...poderesDeDistincao(app.c, app.actor, app.nivelNovo)] : poderesDasClasses(app, nomes);
+				const itens = h.concedePoder.includes("geral") ? [...poderesDasClasses(app, nomes), ...poderesGerais(app.c, raca), ...app.concedidosDoDevoto, ...poderesDeDistincao(app.c, app.actor, app.nivelNovo)] : poderesDasClasses(app, nomes);
 				return `<h3 class="t20c-subtitulo">${escapar(h.nome)}: poder de ${escapar(nomes.join(" ou "))}</h3>${listaDeEscolhas(app, { campo: `concedidos.c${i}`, itens, contexto: ctx, max: 1, extra, filtros: true, raca })}`;
 			})
 			.join("");
@@ -367,7 +355,7 @@ const PASSO_HABILIDADES = {
 		const espaco = app.espacoDePoder;
 		if (espaco) {
 			// Poderes das distinções em que o mestre admitiu o personagem entram como gerais a partir do 5º nível (HdA p. 104).
-			const itens = [...poderesDasClasses(app, espaco.classes), ...poderesGerais(app.c, raca), ...poderesDeDistincao(app.c, app.actor, app.nivelNovo)];
+			const itens = [...poderesDasClasses(app, espaco.classes), ...poderesGerais(app.c, raca), ...app.concedidosDoDevoto, ...poderesDeDistincao(app.c, app.actor, app.nivelNovo)];
 			poder = `<h3 class="t20c-subtitulo">Poder deste nível <small class="t20c-mudo">(de ${escapar(espaco.classes.join(" ou "))} ou geral)</small></h3>
 				${app.estado.poder ? `<p>Escolhido: <strong>${escapar(app.nomeDe(app.estado.poder))}</strong></p>` : ""}
 				${listaDeEscolhas(app, { campo: "poder", itens, contexto: ctx, max: 1, extra, filtros: true, raca })}`;
@@ -453,22 +441,6 @@ const PASSO_DEVOCAO = {
 	}
 };
 
-const PASSO_EXTRAS = {
-	id: "extras",
-	titulo: "Extras",
-	dica: "Opcional: poderes de raça e concedidos pela divindade além do que o nível dá. Combine com o mestre.",
-	visivel: (app) => app.extras.raca.length + app.extras.divinos.length > 0,
-	render(app) {
-		const { raca, divinos, deus } = app.extras;
-		const bloco = (titulo, campo, itens) =>
-			itens.length
-				? `<h3 class="t20c-subtitulo">${titulo}</h3>${listaDeEscolhas(app, { campo, itens, contexto: app.contexto(), max: Math.max(2, itens.length), filtros: true, raca: app.raca, extra: (p) => ` <small class="t20c-mudo">${escapar(p.livro)}</small>` })}`
-				: "";
-		return `${bloco(`Raça (${escapar(app.raca)})`, "extrasRaca", raca)}${bloco(`Concedidos (${escapar(deus?.nome)})`, "extrasDivinos", divinos)}`;
-	},
-	erro: () => null
-};
-
 /* -------------------------------------------- 5. resumo */
 
 const PASSO_CONCESSOES = {
@@ -505,7 +477,6 @@ const PASSO_RESUMO = {
 			${escolhas.length ? linha("Escolhas", escolhas.join(", ")) : ""}
 			${Object.values(app.estado.concedidos ?? {}).length ? linha("Poderes das habilidades", Object.values(app.estado.concedidos).map((u) => escapar(app.nomeDe(u))).join(", ")) : ""}
 			${app.espacoDePoder ? linha("Poder", escapar(app.nomeDe(app.estado.poder))) : ""}
-			${app.extrasEscolhidos.length ? linha("Extras", app.extrasEscolhidos.map((u) => escapar(app.nomeDe(u))).join(", ")) : ""}
 			${app.magiasNovas ? linha("Magias", lista(app.estado.magias).map((u) => escapar(app.nomeDe(u))).join(", ")) : ""}
 			${app.estado.divindade ? linha("Devoção", `${escapar(app.d.DIVINDADES[app.estado.divindade]?.nome)} (${lista(app.estado.poderConcedido).map((u) => escapar(app.nomeDe(u))).join(", ")})`) : ""}
 			${concessoes ? linha("Escolhas dos poderes", concessoes) : ""}
