@@ -1,3 +1,4 @@
+import { raciaisParaSubir } from "./habilidades-raca.mjs";
 import { MODULE_ID } from "../constants.mjs";
 import { dadosDa, faltando } from "../fixes/subir-nivel.mjs";
 import { Assistente } from "./assistente.mjs";
@@ -92,6 +93,11 @@ export class SubirDeNivel extends Assistente {
 		const devocao = normalizar(this.actor.system?.detalhes?.divindade);
 		if (!devocao) return [];
 		return poderesDoDeus(this.c, Object.values(this.d?.DIVINDADES ?? {}).find((d) => normalizar(d.nome) === devocao));
+	}
+
+	/** Habilidades raciais oferecidas como poder do nível, quando o mestre liga a opção. */
+	get raciaisDaRaca() {
+		return game.settings.get(MODULE_ID, "trocaDePoderesDeRaca") ? raciaisParaSubir(this.c, this.raca) : [];
 	}
 
 	get nivelNaClasse() {
@@ -347,7 +353,7 @@ const PASSO_HABILIDADES = {
 			.filter(([h]) => h.concedePoder?.length)
 			.map(([h, i]) => {
 				const nomes = h.concedePoder.map((k) => app.d.CLASSES[k]?.nome ?? k);
-				const itens = h.concedePoder.includes("geral") ? [...poderesDasClasses(app, nomes), ...poderesGerais(app.c, raca), ...app.concedidosDoDevoto, ...poderesDeDistincao(app.c, app.actor, app.nivelNovo)] : poderesDasClasses(app, nomes);
+				const itens = h.concedePoder.includes("geral") ? [...poderesDasClasses(app, nomes), ...poderesGerais(app.c, raca), ...app.concedidosDoDevoto, ...app.raciaisDaRaca, ...poderesDeDistincao(app.c, app.actor, app.nivelNovo)] : poderesDasClasses(app, nomes);
 				return `<h3 class="t20c-subtitulo">${escapar(h.nome)}: poder de ${escapar(nomes.join(" ou "))}</h3>${listaDeEscolhas(app, { campo: `concedidos.c${i}`, itens, contexto: ctx, max: 1, extra, filtros: true, raca })}`;
 			})
 			.join("");
@@ -355,7 +361,7 @@ const PASSO_HABILIDADES = {
 		const espaco = app.espacoDePoder;
 		if (espaco) {
 			// Poderes das distinções em que o mestre admitiu o personagem entram como gerais a partir do 5º nível (HdA p. 104).
-			const itens = [...poderesDasClasses(app, espaco.classes), ...poderesGerais(app.c, raca), ...app.concedidosDoDevoto, ...poderesDeDistincao(app.c, app.actor, app.nivelNovo)];
+			const itens = [...poderesDasClasses(app, espaco.classes), ...poderesGerais(app.c, raca), ...app.concedidosDoDevoto, ...app.raciaisDaRaca, ...poderesDeDistincao(app.c, app.actor, app.nivelNovo)];
 			poder = `<h3 class="t20c-subtitulo">Poder deste nível <small class="t20c-mudo">(de ${escapar(espaco.classes.join(" ou "))} ou geral)</small></h3>
 				${app.estado.poder ? `<p>Escolhido: <strong>${escapar(app.nomeDe(app.estado.poder))}</strong></p>` : ""}
 				${listaDeEscolhas(app, { campo: "poder", itens, contexto: ctx, max: 1, extra, filtros: true, raca })}`;

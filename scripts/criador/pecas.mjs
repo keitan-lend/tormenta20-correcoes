@@ -264,7 +264,7 @@ export function categoriaDoPoder(item, raca) {
  * tem, salvo poderes repetíveis) e as categorias (classe, combate, destino, magia, Tormenta, raça…).
  * @param {object} op  campo, itens, contexto, max (1 = rádio), vazio (texto quando não há itens), filtros, raca
  */
-export function listaDeEscolhas(app, { campo, itens, contexto, max = 1, vazio = "Nada para escolher.", extra = () => "", filtros = false, raca = "" }) {
+export function listaDeEscolhas(app, { campo, itens, contexto, max = 1, vazio = "Nada para escolher.", extra = () => "", filtros = false, raca = "", travado = null }) {
 	if (!itens.length) return `<p class="t20c-vazio">${vazio}</p>`;
 	const marcados = new Set([app.ler(campo) ?? []].flat());
 	const classe = `t20c-esc-${campo.replace(/[^a-z0-9]/gi, "")}`;
@@ -292,13 +292,15 @@ export function listaDeEscolhas(app, { campo, itens, contexto, max = 1, vazio = 
 		.map(({ item, s }) => {
 			const marcado = marcados.has(item.uuid);
 			const desc = limpar(item.system?.description?.value).replace(/Pr[ée]-requisitos?\s*:[^.]+\./i, "").slice(0, 600);
+			const motivo = travado?.(item) ?? null;
 			return `<li class="${classe} t20c-escolha ${marcado ? "marcada" : ""} ${s.estado === false ? "sem-req" : ""}" data-nome="${escapar(item.name)}">
 				<label>
-					<input type="${max === 1 ? "radio" : "checkbox"}" name="${campo}" data-campo="${campo}" ${max === 1 ? "" : `data-lista data-max="${max}"`} value="${escapar(item.uuid)}" ${marcado ? "checked" : ""}>
+					<input type="${max === 1 ? "radio" : "checkbox"}" name="${campo}" data-campo="${campo}" ${max === 1 ? "" : `data-lista data-max="${max}"`} value="${escapar(item.uuid)}" ${marcado ? "checked" : ""} ${motivo ? "disabled" : ""}>
 					${item.img ? `<img src="${escapar(item.img)}" alt="">` : ""}
 					<span class="t20c-escolha-nome" data-dica-uuid="${escapar(item.uuid)}">${escapar(item.name)}${extra(item)}</span>
 				</label>
 				${seloPrerequisito(s)}
+				${motivo ? `<div class="t20c-req nao"><i class="fa-solid fa-lock"></i> ${escapar(motivo)}</div>` : ""}
 				<details><summary>Descrição</summary><p>${escapar(desc)}${desc.length >= 600 ? "…" : ""}</p></details>
 			</li>`;
 		})

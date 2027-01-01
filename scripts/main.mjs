@@ -27,6 +27,14 @@ Hooks.once("init", () => {
 	});
 	game.settings.register(MODULE_ID, OPCAO_ESCOLHAS, { scope: "world", config: false, type: Object, default: {}, onChange: limparConteudo });
 	registrarRepetidos();
+	game.settings.register(MODULE_ID, "trocaDePoderesDeRaca", {
+		name: "Poderes de raça: trocar por gerais e pegar ao subir de nível",
+		hint: "Na criação, permite trocar habilidades da raça por poderes gerais dela (desvantagens ficam). Na subida de nível, lista as habilidades raciais entre as opções de poder.",
+		scope: "world",
+		config: true,
+		type: Boolean,
+		default: false
+	});
 	game.settings.register(MODULE_ID, "poderesExtrasNoNivel", {
 		name: "Subida de nível: outros poderes concedidos",
 		hint: "Lista os poderes concedidos da divindade do personagem entre as opções de poder do nível.",

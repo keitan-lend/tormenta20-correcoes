@@ -6,7 +6,7 @@ import { aplicarBonusDasConcessoes, erroDasConcessoes, escolhasDasConcessoes, fo
 import { conteudo, dados, dadosDoItem } from "./fontes.mjs";
 import { atributosDoGolem, erroDoGolem, itensDoGolem, nomesDoGolem, renderGolem, resumoDoGolem } from "./golem.mjs";
 import { anotarParceiro, aplicarOpcao, busca, cartao, ehAumentoDeAtributo, termo, erroDasEscolhas, escolhasDoNivel, expandirPericias, fixaComoEscolha, listaDeEscolhas, nomeEscola, nomePericia, oficios, periciaPorNome, poderesGerais, seloPrerequisito, situacao } from "./pecas.mjs";
-import { habilidadesDaRaca } from "./habilidades-raca.mjs";
+import { exigidaPor, habilidadesDaRaca, impedimento } from "./habilidades-raca.mjs";
 import { ATRIBUTOS, NOME_ATRIBUTO, SIGLA, custo, escapar, normalizar, pontosGastos, xpDoNivel } from "./regras.mjs";
 import { baseValkaria, metodosLiberados, rolarMetodo, rolarValkaria, textoDaRolagem } from "../opcionais/atributos.mjs";
 import { opcional, opcoes } from "../opcionais/config.mjs";
@@ -110,9 +110,13 @@ export class CriacaoDePersonagem extends Assistente {
 	}
 
 	poderesDaRaca() {
-		const h = habilidadesDaRaca(this.c, this.raca);
-		const uuids = [...this.habilidadesFixas(h), ...h.grupos.map((_, i) => this.estado.habRacaGrupo?.[i])];
+		const h = this.habilidadesDeRaca;
+		const uuids = [...h.travadas.map((p) => p.uuid), ...this.habilidadesFixas(h), ...h.grupos.map((_, i) => this.estado.habRacaGrupo?.[i])];
 		return uuids.map((u) => this.c.itens.find((i) => i.uuid === u)).filter(Boolean);
+	}
+
+	get habilidadesDeRaca() {
+		return habilidadesDaRaca(this.c, this.raca, { comGerais: game.settings.get(MODULE_ID, "trocaDePoderesDeRaca") });
 	}
 
 	/** As habilidades marcadas no passo de raça; sem mexer, as que a raça já traz. */
@@ -368,7 +372,7 @@ export class CriacaoDePersonagem extends Assistente {
 		// Raça: os modificadores escolhidos vão prontos para a correção de atributos dinâmicos.
 		const raca = await dadosDoItem(e.raca);
 		// O sistema concede tudo o que estiver em "grants": com trocas ou "escolha uma", vai só o que foi marcado.
-		if (raca && habilidadesDaRaca(this.c, this.raca).trocavel) raca.system.grants = [{ title: "", desc: "", type: "multi", choices: this.poderesDaRaca().map((p) => ({ uuid: p.uuid })) }];
+		if (raca && this.habilidadesDeRaca.trocavel) raca.system.grants = [{ title: "", desc: "", type: "multi", choices: this.poderesDaRaca().map((p) => ({ uuid: p.uuid })) }];
 		if (raca) await actor.createEmbeddedDocuments("Item", [raca], { t20cRacial: this.racial });
 		// Golem desperto (Ameaças de Arton p. 134): material do chassi, fonte de energia e tamanho. Antes da classe, para o
 		// tamanho já valer na montaria do Caminho do Cavaleiro.
@@ -715,22 +719,34 @@ const PASSO_HABILIDADES_RACA = {
 	id: "habilidadesRaca",
 	titulo: "Habilidades da raça",
 	dica: "As habilidades da raça já vêm marcadas. Para trocar, desmarque uma e marque outra; combine a troca com o mestre.",
-	visivel: (app) => habilidadesDaRaca(app.c, app.raca).trocavel,
+	visivel: (app) => app.habilidadesDeRaca.trocavel,
 	render(app) {
-		const h = habilidadesDaRaca(app.c, app.raca);
+		const h = app.habilidadesDeRaca;
 		// O estado precisa existir para a lista marcar e desmarcar a partir das que a raça traz.
 		app.estado.habRaca ??= h.fixas.map((p) => p.uuid);
-		const extra = (p) => ` <small class="t20c-mudo">${escapar(p.livro)}</small>`;
+		const extra = (p) => ` <small class="t20c-mudo">${h.gerais.includes(p) ? "poder geral · " : ""}${escapar(p.livro)}</small>`;
 		const n = h.fixas.length;
-		const trocas = n && h.extras.length
-			? `<h3 class="t20c-subtitulo">Habilidades (${app.habilidadesFixas(h).length}/${n})</h3>${listaDeEscolhas(app, { campo: "habRaca", itens: [...h.fixas, ...h.extras], max: n, extra })}`
+		const marcadas = app.habilidadesFixas(h);
+		const mantidas = new Set(app.poderesDaRaca().map((p) => p.uuid));
+		const contexto = app.contexto();
+		// Só se trava o que está desmarcado (sem pré-requisito) ou marcado e exigido por outro.
+		const travado = (p) => (marcadas.includes(p.uuid) ? exigidaPor(p, h, mantidas) : impedimento(p, h, mantidas, contexto));
+		const sempre = h.travadas.length ? `<p class="t20c-mudo">Sempre da raça: ${h.travadas.map((p) => termo(p.name, p.uuid)).join(" ")}</p>` : "";
+		const trocas = n && h.extras.length + h.gerais.length
+			? `<h3 class="t20c-subtitulo">Habilidades (${marcadas.length}/${n})</h3>${listaDeEscolhas(app, { campo: "habRaca", itens: [...h.fixas, ...h.extras, ...h.gerais], max: n, extra, contexto, travado })}`
 			: "";
 		const grupos = h.grupos.map((g, i) => `<h3 class="t20c-subtitulo">${escapar(g.titulo)}: escolha uma</h3>${listaDeEscolhas(app, { campo: `habRacaGrupo.${i}`, itens: g.itens, max: 1, extra })}`).join("");
-		return `${trocas}${grupos}`;
+		return `${sempre}${trocas}${grupos}`;
 	},
 	erro(app) {
-		const h = habilidadesDaRaca(app.c, app.raca);
-		if (h.extras.length && app.habilidadesFixas(h).length !== h.fixas.length) return `Marque ${h.fixas.length} habilidades da raça.`;
+		const h = app.habilidadesDeRaca;
+		const marcadas = app.habilidadesFixas(h);
+		if (h.extras.length + h.gerais.length && marcadas.length !== h.fixas.length) return `Marque ${h.fixas.length} habilidades da raça.`;
+		const mantidas = new Set(app.poderesDaRaca().map((p) => p.uuid));
+		for (const p of h.gerais.filter((g) => marcadas.includes(g.uuid))) {
+			const motivo = impedimento(p, h, mantidas, app.contexto());
+			if (motivo) return `${p.name}: ${motivo}.`;
+		}
 		const falta = h.grupos.find((_, i) => !app.estado.habRacaGrupo?.[i]);
 		return falta ? `Escolha uma opção de ${falta.titulo}.` : null;
 	}
