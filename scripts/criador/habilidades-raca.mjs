@@ -18,21 +18,6 @@ const doSubtipo = (p, minhas) => {
 	return [...minhas].some((r) => sub === r || sub.startsWith(`${r} `));
 };
 
-/** Poderes gerais da raça, mais os de "Várias" cujos pré-requisitos a própria raça cumpre (Arma Natural). */
-function geraisDaRaca(c, minhas, concedidas) {
-	const gerais = c.poderes.filter((p) => p.system?.tipo === "geral" && doSubtipo(p, minhas));
-	const naturais = concedidas.filter(daArmaNatural);
-	// Só com a arma natural não há o que trocar: ela é o pré-requisito e fica.
-	if (!naturais.length || !concedidas.some((p) => !naturais.includes(p) && !travada(p))) return gerais;
-	const varias = c.poderes.filter((p) => p.system?.tipo === "geral" && normalizar(p.system?.subtipo) === "varias");
-	const nomes = new Set([...concedidas, ...varias].map((p) => normalizar(p.name)));
-	const serve = (p) => {
-		const reqs = prerequisitos(p.system?.description?.value).map(normalizar);
-		return reqs.some((r) => ARMA_NATURAL.test(r) || nomes.has(r)) && reqs.every((r) => ARMA_NATURAL.test(r) || nomes.has(r));
-	};
-	return [...gerais, ...varias.filter(serve)];
-}
-
 /**
  * Habilidades de uma raça: as que o item concede e podem ser trocadas ("fixas"), as que não saem ("travadas"), os
  * grupos de "escolha uma", os outros poderes raciais com o nome da raça no subtipo ("extras") e, com a opção ligada,
@@ -61,8 +46,17 @@ export function habilidadesDaRaca(c, raca, { comGerais = false } = {}) {
 		else extras.push(p);
 	}
 	const fixas = concedidas.filter((p) => !travada(p));
-	const gerais = comGerais ? geraisDaRaca(c, minhas, concedidas).filter((p) => !usados.has(normalizar(p.name))) : [];
+	const gerais = comGerais ? c.poderes.filter((p) => p.system?.tipo === "geral" && doSubtipo(p, minhas) && !usados.has(normalizar(p.name))) : [];
 	return { fixas, travadas: concedidas.filter(travada), grupos, extras, gerais, trocavel: grupos.length > 0 || (fixas.length > 0 && extras.length + gerais.length > 0) };
+}
+
+/**
+ * Tira os poderes de "Várias" que os módulos já trazem numa versão por raça ("Arma Natural Aprimorada (Minotauro)"):
+ * a versão da raça aparece pelo próprio subtipo.
+ */
+export function semVariasDuplicadas(c, poderes) {
+	const versoes = new Set(c.poderes.filter((p) => normalizar(p.system?.subtipo) !== "varias").map((p) => normalizar(p.name).match(/^(.+?) \([^)]+\)$/)?.[1]).filter(Boolean));
+	return poderes.filter((p) => normalizar(p.system?.subtipo) !== "varias" || !versoes.has(normalizar(p.name)));
 }
 
 /** Habilidades raciais que o personagem pode pegar ao subir de nível (sem desvantagens nem as de "escolha uma"). */
