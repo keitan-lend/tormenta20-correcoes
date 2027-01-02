@@ -219,6 +219,12 @@ O conteúdo pode ser utilizado pelos assistentes do módulo, permitindo incorpor
 
 ---
 
+## 🤝 Compatibilidade com o T20 Hayd GMTools
+
+Com os dois módulos ativos, o mestre recebe a lista das opções do GMTools que conflitam com este módulo (automação de itens, assistente de criação, regras de combate, culinária, entre outras) e decide se quer desligá-las. Em **Configurar opções → Tormenta20 — Correções → Compatibilidade com o T20 Hayd GMTools** dá para escolher entre perguntar, desligar automaticamente ou não mexer.
+
+As opções desligadas continuam assim mesmo que este módulo seja desativado. Para voltar a usá-las, religue nas configurações do GMTools.
+
 ## 🐛 Problemas e sugestões
 
 Encontrou algum comportamento incorreto ou tem uma sugestão?

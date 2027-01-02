@@ -7,6 +7,7 @@ import { registrarOpcionais } from "./opcionais/config.mjs";
 import { JanelaOpcionais } from "./opcionais/janela.mjs";
 import { iniciarOpcionais, prontoOpcionais } from "./opcionais/index.mjs";
 import { log, sistemaResolve, warn } from "./util.mjs";
+import "./compat-gmtools.mjs";
 
 const active = [];
 
